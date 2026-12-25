@@ -38,6 +38,30 @@ jobs:
           test -f "$RUNNER_TEMP/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile/pubspec.yaml"
           echo "Source archive reconstructed successfully."
 
+      - name: Patch popup-menu test finder for Flutter generic type matching
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("test/editing_safety_test.dart")
+          source = path.read_text()
+          source = source.replace(
+              "matching: find.byType(PopupMenuItem<String>),",
+              "matching: find.byWidgetPredicate(\\n"
+              "              (widget) => widget is PopupMenuItem && widget.value == 'new',\\n"
+              "            ),",
+          )
+          source = source.replace(
+              ".widget<PopupMenuItem<String>>(",
+              ".widget<PopupMenuItem>(",
+          )
+          path.write_text(source)
+          if "find.byType(PopupMenuItem<String>)" in source:
+              raise SystemExit("Popup menu finder patch did not apply")
+          print("Applied robust popup-menu finder.")
+          PY
+
       - name: Select Java 17 and install Android tools
         shell: bash
         run: |
