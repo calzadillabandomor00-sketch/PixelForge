@@ -48,8 +48,8 @@ jobs:
           source = path.read_text()
           source = source.replace(
               "matching: find.byType(PopupMenuItem<String>),",
-              "matching: find.byWidgetPredicate(\\n"
-              "              (widget) => widget is PopupMenuItem && widget.value == 'new',\\n"
+              "matching: find.byWidgetPredicate(\n"
+              "              (widget) => widget is PopupMenuItem && widget.value == 'new',\n"
               "            ),",
           )
           source = source.replace(
