@@ -38,6 +38,14 @@ jobs:
           test -f "$RUNNER_TEMP/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile/pubspec.yaml"
           echo "Source archive reconstructed successfully."
 
+      - name: Publish temporary source inspection artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: PixelForge-source-inspection-${{ github.run_number }}
+          path: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Patch popup-menu test finder for Flutter generic type matching
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         shell: bash
