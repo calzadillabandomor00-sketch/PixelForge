@@ -139,6 +139,12 @@ jobs:
           flutter analyze --no-pub --no-fatal-infos
           flutter test --no-pub
 
+      - name: Inspect Android bridge compile context
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
+        shell: bash
+        run: |
+          sed -n '115,132p' flutter/pixelcraft_mobile/android/app/src/main/kotlin/om/astralhive/pixelcraft/MainActivity.kt
+
       - name: Build universal debug APK for arm64 and x86_64
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         run: flutter build apk --debug --no-pub --target-platform android-arm64,android-x64
