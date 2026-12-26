@@ -62,6 +62,14 @@ jobs:
           base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-kotlin-fix.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-kotlin-fix.patch"
           patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-kotlin-fix.patch"
 
+      - name: Apply PixelForge phases 1 through 5
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-phases-1-5.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-phases-1-5.patch"
+          patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-phases-1-5.patch"
+
       - name: Patch popup-menu test finder for Flutter generic type matching
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         shell: bash
@@ -138,34 +146,6 @@ jobs:
         run: |
           flutter analyze --no-pub --no-fatal-infos
           flutter test --no-pub
-
-      - name: Package source inspection snapshot
-        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import tarfile
-          root = Path('.')
-          archive = Path('${{ runner.temp }}/pixelforge-source-inspection.tgz')
-          suffixes = {'.dart', '.rs', '.kt', '.java', '.xml', '.gradle', '.kts', '.yaml', '.yml', '.toml', '.json'}
-          excluded = {'.git', 'target', 'build', '.dart_tool', '.gradle'}
-          with tarfile.open(archive, 'w:gz') as tar:
-              for path in root.rglob('*'):
-                  if any(part in excluded for part in path.parts):
-                      continue
-                  if path.is_file() and (path.suffix in suffixes or path.name in {'Cargo.lock', 'pubspec.lock'}):
-                      tar.add(path, arcname=str(path))
-          print(f'Created source inspection archive: {archive.stat().st_size} bytes')
-          PY
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: PixelForge-source-inspection-${{ github.run_number }}
-          path: ${{ runner.temp }}/pixelforge-source-inspection.tgz
-          if-no-files-found: error
-          retention-days: 3
 
       - name: Inspect Android bridge compile context
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
