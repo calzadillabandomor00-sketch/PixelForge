@@ -62,13 +62,13 @@ jobs:
           base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-kotlin-fix.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-kotlin-fix.patch"
           patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-kotlin-fix.patch"
 
-      - name: Apply PixelForge phases 1 through 5
+      - name: Apply PixelForge phase 2 project home and settings UI
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
         shell: bash
         run: |
           set -euo pipefail
-          base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-phases-1-5.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-phases-1-5.patch"
-          patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-phases-1-5.patch"
+          base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-phase-2.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-phase-2.patch"
+          patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-phase-2.patch"
 
       - name: Patch popup-menu test finder for Flutter generic type matching
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
