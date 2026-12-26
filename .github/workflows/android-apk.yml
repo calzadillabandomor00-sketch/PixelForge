@@ -62,6 +62,15 @@ jobs:
           print("Applied robust popup-menu finder.")
           PY
 
+      - name: Diagnose editing safety test finder
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
+        shell: bash
+        run: |
+          echo "----- editing_safety_test.dart lines 105-155 -----"
+          nl -ba test/editing_safety_test.dart | sed -n '105,155p'
+          echo "----- editor menu source references -----"
+          grep -R -n -E "PopupMenuItem|new document|New document|new_file|newDocument" lib test/editing_safety_test.dart | head -100
+
       - name: Select Java 17 and install Android tools
         shell: bash
         run: |
