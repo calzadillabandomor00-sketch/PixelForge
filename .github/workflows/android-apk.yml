@@ -13,28 +13,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  inspect-source:
-    name: Inspect PixelForge test and menu source
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Reconstruct source and print menu/test implementation
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat PixelForge-source.part01 PixelForge-source.part02 > "$RUNNER_TEMP/PixelForge-source.zip"
-          mkdir -p "$RUNNER_TEMP/pixelforge-source"
-          unzip -q "$RUNNER_TEMP/PixelForge-source.zip" -d "$RUNNER_TEMP/pixelforge-source"
-          cd "$RUNNER_TEMP/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile"
-          echo "----- editing_safety_test.dart (80-155) -----"
-          nl -ba test/editing_safety_test.dart | sed -n '80,155p'
-          echo "----- main.dart menu construction (245-355) -----"
-          nl -ba lib/main.dart | sed -n '245,355p'
-          echo "----- all New sprite/menu labels -----"
-          grep -R -n -C 4 -E "New 64|New .*sprite|value:.*new|File actions" lib test | head -180
-
   debug-apk:
     name: Build universal Android debug APK
     runs-on: ubuntu-24.04
@@ -69,6 +47,10 @@ jobs:
           path = Path("test/editing_safety_test.dart")
           source = path.read_text()
           source = source.replace(
+              "of: find.text('New 64 × 64 sprite'),",
+              "of: find.text('New canvas…'),",
+          )
+          source = source.replace(
               "matching: find.byType(PopupMenuItem<String>),",
               "matching: find.byWidgetPredicate(\n"
               "              (widget) => widget is PopupMenuItem && widget.value == 'new',\n"
@@ -79,19 +61,14 @@ jobs:
               ".widget<PopupMenuItem>(",
           )
           path.write_text(source)
+          if "find.text('New 64 × 64 sprite')" in source:
+              raise SystemExit("Obsolete menu label was not patched")
+          if "find.text('New canvas…')" not in source:
+              raise SystemExit("Current menu label patch did not apply")
           if "find.byType(PopupMenuItem<String>)" in source:
               raise SystemExit("Popup menu finder patch did not apply")
           print("Applied robust popup-menu finder.")
           PY
-
-      - name: Diagnose editing safety test finder
-        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
-        shell: bash
-        run: |
-          echo "----- editing_safety_test.dart lines 105-155 -----"
-          nl -ba test/editing_safety_test.dart | sed -n '105,155p'
-          echo "----- editor menu source references -----"
-          grep -R -n -E "PopupMenuItem|new document|New document|new_file|newDocument" lib test/editing_safety_test.dart | head -100
 
       - name: Select Java 17 and install Android tools
         shell: bash
