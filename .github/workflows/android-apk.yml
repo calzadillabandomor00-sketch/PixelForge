@@ -54,6 +54,14 @@ jobs:
           base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-accessibility.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-accessibility.patch"
           patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-accessibility.patch"
 
+      - name: Apply Kotlin project-index fix
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-kotlin-fix.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-kotlin-fix.patch"
+          patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-kotlin-fix.patch"
+
       - name: Patch popup-menu test finder for Flutter generic type matching
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         shell: bash
