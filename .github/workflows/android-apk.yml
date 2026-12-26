@@ -84,11 +84,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/fonts assets/licenses
-          base=https://raw.githubusercontent.com/eifetx/Pixelify-Sans/main
-          curl -fL --retry 3 "$base/fonts/ttf/PixelifySans-Regular.ttf" -o assets/fonts/PixelifySans-Regular.ttf
-          curl -fL --retry 3 "$base/fonts/ttf/PixelifySans-Medium.ttf" -o assets/fonts/PixelifySans-Medium.ttf
-          curl -fL --retry 3 "$base/fonts/ttf/PixelifySans-SemiBold.ttf" -o assets/fonts/PixelifySans-SemiBold.ttf
-          curl -fL --retry 3 "$base/fonts/ttf/PixelifySans-Bold.ttf" -o assets/fonts/PixelifySans-Bold.ttf
+          base=https://raw.githubusercontent.com/google/fonts/main/ofl/pixelifysans
+          curl -fL --retry 3 "$base/PixelifySans%5Bwght%5D.ttf" -o assets/fonts/PixelifySans-Variable.ttf
           curl -fL --retry 3 "$base/OFL.txt" -o assets/licenses/PixelifySans-OFL.txt
           python3 - <<'PY'
           from pathlib import Path
@@ -98,13 +95,13 @@ jobs:
           fonts = """  fonts:
             - family: PixelifySans
               fonts:
-                - asset: assets/fonts/PixelifySans-Regular.ttf
+                - asset: assets/fonts/PixelifySans-Variable.ttf
                   weight: 400
-                - asset: assets/fonts/PixelifySans-Medium.ttf
+                - asset: assets/fonts/PixelifySans-Variable.ttf
                   weight: 500
-                - asset: assets/fonts/PixelifySans-SemiBold.ttf
+                - asset: assets/fonts/PixelifySans-Variable.ttf
                   weight: 600
-                - asset: assets/fonts/PixelifySans-Bold.ttf
+                - asset: assets/fonts/PixelifySans-Variable.ttf
                   weight: 700
 
           """
@@ -124,10 +121,9 @@ jobs:
               if "fontFamily: 'PixelifySans'" not in code:
                   raise SystemExit("Could not apply Pixelify Sans to the app theme")
               main.write_text(code)
-          print("Pixelify Sans bundled with all four weights and its OFL license.")
+          print("Pixelify Sans variable font bundled locally with its OFL license.")
           PY
-          test -s assets/fonts/PixelifySans-Regular.ttf
-          test -s assets/fonts/PixelifySans-Bold.ttf
+          test -s assets/fonts/PixelifySans-Variable.ttf
           test -s assets/licenses/PixelifySans-OFL.txt
 
       - name: Patch popup-menu test finder for Flutter generic type matching
