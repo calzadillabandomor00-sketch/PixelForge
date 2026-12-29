@@ -4,6 +4,9 @@ name: PixelForge Feature Build
 on:
   push:
     branches: [pixelforge-feature-implementation]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
