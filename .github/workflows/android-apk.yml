@@ -158,6 +158,14 @@ jobs:
           print("Applied robust popup-menu finder.")
           PY
 
+      - name: Export patched Flutter source for integration work
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: PixelForge-source-inspection-${{ github.run_number }}
+          path: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile/
+          if-no-files-found: error
+          retention-days: 2
+
       - name: Select Java 17 and install Android tools
         shell: bash
         run: |
