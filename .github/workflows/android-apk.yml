@@ -496,6 +496,32 @@ jobs:
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         run: flutter pub get --enforce-lockfile
 
+      - name: Inspect color picker and Forja test source
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path(".")
+          for name in ("test/color_dialog_test.dart", "test/advanced_tools_test.dart"):
+              path = root / name
+              print(f"===== SOURCE {name} =====")
+              for number, line in enumerate(path.read_text().splitlines(), 1):
+                  print(f"{number}: {line}")
+          needles = ("Modo de color: RGB", "ColorPickerDialog", "opacity", "Opacity", "Saturation")
+          for path in (root / "lib").rglob("*.dart"):
+              lines = path.read_text().splitlines()
+              hits = [i for i, line in enumerate(lines) if any(term in line for term in needles)]
+              if hits:
+                  print(f"===== WIDGET SOURCE {path} =====")
+                  shown = set()
+                  for hit in hits:
+                      for i in range(max(0, hit - 5), min(len(lines), hit + 9)):
+                          if i not in shown:
+                              print(f"{i + 1}: {lines[i]}")
+                              shown.add(i)
+          PY
+
       - name: Analyze and test mobile editor
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         run: |
