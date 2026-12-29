@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pixelforge-android-apk-${{ github.ref }}
+  group: pixelforge-feature-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
