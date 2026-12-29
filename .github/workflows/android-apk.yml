@@ -354,7 +354,7 @@ jobs:
           PY
 
       - name: Corregir duplicaciones y dobles Flutter del Sombreador
-        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
+        working-directory: \${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         shell: bash
         run: |
           set -euo pipefail
@@ -363,7 +363,6 @@ jobs:
 
           controller = Path("lib/editor_controller.dart")
           source = controller.read_text()
-
           field = "String shadeMode = 'Light';"
           if field not in source:
               raise SystemExit("No existe la propiedad shadeMode")
@@ -377,19 +376,12 @@ jobs:
 
           def method_end(text, start):
               opening = text.find("{", start)
-              if opening < 0:
-                  raise SystemExit("Método setShadeMode sin bloque")
               depth = 0
               quote = None
-              escaped = False
               for index in range(opening, len(text)):
                   char = text[index]
-                  if quote:
-                      if escaped:
-                          escaped = False
-                      elif char == "\\\\":
-                          escaped = True
-                      elif char == quote:
+                  if quote is not None:
+                      if char == quote:
                           quote = None
                       continue
                   if char in ("'", '"'):
@@ -404,12 +396,10 @@ jobs:
 
           while source.count(method) > 1:
               position = source.rfind(method)
-              end = method_end(source, position)
-              if end < len(source) and source[end:end + 2] == "\\n\\n":
-                  end += 2
-              elif end < len(source) and source[end] == "\\n":
-                  end += 1
-              source = source[:position] + source[end:]
+              end_method = method_end(source, position)
+              if end_method < len(source) and source[end_method] == "\n":
+                  end_method += 1
+              source = source[:position] + source[end_method:]
 
           if source.count(field) != 1 or source.count(method) != 1:
               raise SystemExit("No se pudieron eliminar las declaraciones duplicadas de shadeMode")
@@ -418,8 +408,8 @@ jobs:
           updated = []
           for path in Path("test").glob("*.dart"):
               text = path.read_text()
-              old = "    int size = 1,\\n  }) async"
-              new = "    int size = 1,\\n    int mode = 0,\\n  }) async"
+              old = "    int size = 1,\n  }) async"
+              new = "    int size = 1,\n    int mode = 0,\n  }) async"
               count = text.count(old)
               if count:
                   path.write_text(text.replace(old, new))
