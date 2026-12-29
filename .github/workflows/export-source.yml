@@ -83,7 +83,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          patch --batch --forward -p1 < "$GITHUB_WORKSPACE/checks/pixelforge-feature-tools.patch"
+          base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-feature-tools.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-feature-tools.patch"
+          patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-feature-tools.patch"
 
       - name: Bundle Pixelify Sans locally in the Android app
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
