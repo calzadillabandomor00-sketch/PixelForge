@@ -508,8 +508,8 @@ jobs:
           source = color_test.read_text()
           old = "    final alphaRect = tester.getRect(opacity);"
           new = (
-              "    await tester.ensureVisible(opacity);\\n"
-              "    await tester.pumpAndSettle();\\n"
+              "    await tester.ensureVisible(opacity);\n"
+              "    await tester.pumpAndSettle();\n"
               + old
           )
           if old in source and "await tester.ensureVisible(opacity);" not in source:
