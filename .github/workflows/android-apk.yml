@@ -243,6 +243,44 @@ jobs:
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         run: flutter pub get --enforce-lockfile
 
+      - name: Align Flutter test doubles with native editor mode parameter
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("test")
+          changed = []
+          for path in root.glob("*.dart"):
+              source = path.read_text()
+              updated = source.replace(
+                  "Uint8List? input, int op",
+                  "Uint8List? input, int mode = 0, int op",
+              )
+              updated = updated.replace(
+                  "Uint8List? input,\n    int op",
+                  "Uint8List? input,\n    int mode = 0,\n    int op",
+              )
+              updated = updated.replace(
+                  "Uint8List? input,\n      int op",
+                  "Uint8List? input,\n      int mode = 0,\n      int op",
+              )
+              if updated != source:
+                  path.write_text(updated)
+                  changed.append(str(path))
+          required = {
+              "editing_safety_test.dart",
+              "palette_color_tracking_test.dart",
+              "palette_preview_recovery_test.dart",
+              "playback_lifecycle_test.dart",
+              "recovery_startup_test.dart",
+          }
+          if not required.issubset({Path(p).name for p in changed}):
+              raise SystemExit(f"Missing test-double updates; changed: {changed}")
+          print("Updated Flutter NativeEditor test doubles:", ", ".join(changed))
+          PY
+
       - name: Analyze and test mobile editor
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         run: |
