@@ -1,8 +1,8 @@
-name: PixelForge Android APK
+name: PixelForge Feature Build
 
 on:
   push:
-    branches: [main]
+    branches: [pixelforge-feature-implementation]
   workflow_dispatch:
 
 permissions:
@@ -77,6 +77,13 @@ jobs:
           set -euo pipefail
           base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-phase-3.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-phase-3.patch"
           patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-phase-3.patch"
+
+      - name: Apply PixelForge Sombreador and pixel-art conversion
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch --batch --forward -p1 < "$GITHUB_WORKSPACE/checks/pixelforge-feature-tools.patch"
 
       - name: Bundle Pixelify Sans locally in the Android app
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
@@ -237,7 +244,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: PixelForge-Android-universal-DEBUG-TEST-${{ github.run_number }}
+          name: PixelForge-Android-feature-DEBUG-TEST-${{ github.run_number }}
           path: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/dist/android-test/
           if-no-files-found: error
           retention-days: 14
