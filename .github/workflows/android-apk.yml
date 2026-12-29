@@ -372,16 +372,16 @@ jobs:
 
           import re
           declaration = re.compile(
-              r"(?m)^[ \\t]*(?:late\\s+)?(?:final\\s+)?(?:String\\??|var)\\s+(?:get\\s+)?shadeMode\\b[^\\n]*$"
+              r"(?m)^[ \t]*(?:late\s+)?(?:final\s+)?(?:String\??|var)\s+(?:get\s+)?shadeMode\b[^\n]*$"
           )
           declarations = list(declaration.finditer(source))
           if len(declarations) > 1:
               print("Declaraciones shadeMode detectadas:")
               for match in declarations:
-                  print(source.count("\\n", 0, match.start()) + 1, repr(match.group(0)))
+                  print(source.count("\n", 0, match.start()) + 1, repr(match.group(0)))
               for match in reversed(declarations[1:]):
-                  line_start = source.rfind("\\n", 0, match.start()) + 1
-                  line_end = source.find("\\n", match.end())
+                  line_start = source.rfind("\n", 0, match.start()) + 1
+                  line_end = source.find("\n", match.end())
                   if line_end < 0:
                       line_end = len(source)
                   else:
