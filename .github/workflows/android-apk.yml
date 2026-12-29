@@ -427,17 +427,17 @@ jobs:
           source = source.replace("shadeMode == 'Shadow'", "shadeMode == 'Sombra'")
           source = source.replace("value == 'Light'", "value == 'Luz'")
           source = source.replace("value == 'Shadow'", "value == 'Sombra'")
-          null_check = "if (info == null ||"
-          if null_check in source:
-              source = source.replace(null_check, "if (", 1)
-          elif "if (_disposed ||" not in source:
-              raise SystemExit("No se encontró la validación obsoleta de info")
-          debug_lines = source.splitlines()
-          for index, line in enumerate(debug_lines):
-              if "== null" in line or "!= null" in line:
-                  print(f"NULLCHECK {index + 1}: {line.strip()}")
-          for index in range(max(0, 1716), min(len(debug_lines), 1726)):
-              print(f"EDITOR_CONTROLLER {index + 1}: {debug_lines[index]}")
+          playback = source.find("final info = await _enqueue(")
+          if playback < 0:
+              raise SystemExit("No se encontró el inicio de startPlayback")
+          unguarded = "if (\\n        _disposed ||"
+          guarded = "if (info == null ||\\n        _disposed ||"
+          if unguarded in source[playback:]:
+              source = source[:playback] + source[playback:].replace(unguarded, guarded, 1)
+          elif guarded not in source[playback:]:
+              raise SystemExit("No se pudo restaurar la protección de metadata nullable")
+          null_source = "if (source == null) throw StateError('Could not decode the selected image.');"
+          source = source.replace(null_source, "", 1)
           controller.write_text(source)
 
           updated = []
