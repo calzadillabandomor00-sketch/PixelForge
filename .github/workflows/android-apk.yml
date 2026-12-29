@@ -290,13 +290,15 @@ jobs:
               start = source.find(marker)
               if start < 0:
                   raise SystemExit("No se encontró la sección de capas para conversión Pixel Art")
-              line_start = source.rfind("\\n", 0, start) + 1
-              line_end = source.find("\\n", start)
+              line_start = source.rfind("\n", 0, start) + 1
+              line_end = source.find("\n", start)
               indent = source[line_start:start]
               if line_end < 0:
                   raise SystemExit("La sección de capas no tiene fin de línea")
               tile_lines = tile.rstrip().splitlines()
-              inserted = "\\n".join(indent + line for line in tile_lines) + "\\n"
+              import textwrap
+              tile_lines = textwrap.dedent(tile).rstrip().splitlines()
+              inserted = "\n".join(indent + "  " + line for line in tile_lines) + "\n"
               source = source[:line_end + 1] + inserted + source[line_end + 1:]
           path.write_text(source)
           print("Diálogo y acceso a conversión Pixel Art integrados en DocumentPanel.")
