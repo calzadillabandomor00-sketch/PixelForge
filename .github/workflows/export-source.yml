@@ -1,0 +1,37 @@
+name: PixelForge Source Export
+
+on:
+  push:
+    branches: [pixelforge-feature-implementation]
+    paths:
+      - "PixelForge-source.part01"
+      - "PixelForge-source.part02"
+      - ".github/workflows/export-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Reconstruct source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat PixelForge-source.part01 PixelForge-source.part02 > "$RUNNER_TEMP/PixelForge-source.zip"
+          unzip -tq "$RUNNER_TEMP/PixelForge-source.zip"
+          mkdir -p dist/source
+          unzip -q "$RUNNER_TEMP/PixelForge-source.zip" -d dist/source
+          test -f dist/source/PixelCraft-main/flutter/pixelcraft_mobile/pubspec.yaml
+          echo "Reconstructed PixelForge source successfully."
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PixelForge-reconstructed-source
+          path: dist/source/
+          if-no-files-found: error
+          retention-days: 7
