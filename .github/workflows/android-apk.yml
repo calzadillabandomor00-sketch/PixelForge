@@ -285,11 +285,19 @@ jobs:
                       } : null,
                     ),
           """
-          section = "                  if (section == 0) ...[\n"
+          marker = "if (section == 0) ...["
           if "Convertir imagen a Pixel Art…" not in source:
-              if section not in source:
+              start = source.find(marker)
+              if start < 0:
                   raise SystemExit("No se encontró la sección de capas para conversión Pixel Art")
-              source = source.replace(section, section + tile, 1)
+              line_start = source.rfind("\\n", 0, start) + 1
+              line_end = source.find("\\n", start)
+              indent = source[line_start:start]
+              if line_end < 0:
+                  raise SystemExit("La sección de capas no tiene fin de línea")
+              tile_lines = tile.rstrip().splitlines()
+              inserted = "\\n".join(indent + line for line in tile_lines) + "\\n"
+              source = source[:line_end + 1] + inserted + source[line_end + 1:]
           path.write_text(source)
           print("Diálogo y acceso a conversión Pixel Art integrados en DocumentPanel.")
           PY
