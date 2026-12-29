@@ -365,7 +365,7 @@ jobs:
           controller = Path("lib/editor_controller.dart")
           source = controller.read_text()
           declaration = re.compile(
-              r"(?m)^[ \\t]*(?:late\\s+)?(?:final\\s+)?(?:String\\??|var)\\s+(?:get\\s+)?shadeMode\\b[^\\n]*$"
+              r"(?m)^[ \t]*(?:late\s+)?(?:final\s+)?(?:String\??|var)\s+(?:get\s+)?shadeMode\b[^\n]*$"
           )
           declarations = list(declaration.finditer(source))
           if not declarations:
@@ -373,10 +373,10 @@ jobs:
           if len(declarations) > 1:
               print("Declaraciones shadeMode detectadas:")
               for match in declarations:
-                  print(source.count("\\n", 0, match.start()) + 1, repr(match.group(0)))
+                  print(source.count("\n", 0, match.start()) + 1, repr(match.group(0)))
               for match in reversed(declarations[1:]):
-                  line_start = source.rfind("\\n", 0, match.start()) + 1
-                  line_end = source.find("\\n", match.end())
+                  line_start = source.rfind("\n", 0, match.start()) + 1
+                  line_end = source.find("\n", match.end())
                   if line_end < 0:
                       line_end = len(source)
                   else:
@@ -413,7 +413,7 @@ jobs:
           while source.count(method) > 1:
               position = source.rfind(method)
               end_method = method_end(source, position)
-              if end_method < len(source) and source[end_method] == "\\n":
+              if end_method < len(source) and source[end_method] == "\n":
                   end_method += 1
               source = source[:position] + source[end_method:]
 
@@ -432,8 +432,8 @@ jobs:
           updated = []
           for path in Path("test").glob("*.dart"):
               text = path.read_text()
-              old = "    int size = 1,\\n  }) async"
-              new = "    int size = 1,\\n    int mode = 0,\\n  }) async"
+              old = "    int size = 1,\n  }) async"
+              new = "    int size = 1,\n    int mode = 0,\n  }) async"
               count = text.count(old)
               if count:
                   path.write_text(text.replace(old, new))
