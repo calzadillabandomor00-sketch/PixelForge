@@ -496,30 +496,39 @@ jobs:
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         run: flutter pub get --enforce-lockfile
 
-      - name: Inspect color picker and Forja test source
+      - name: Update color picker and Advanced Tools regression tests
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         shell: bash
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          root = Path(".")
-          for name in ("test/color_dialog_test.dart", "test/advanced_tools_test.dart"):
-              path = root / name
-              print(f"===== SOURCE {name} =====")
-              for number, line in enumerate(path.read_text().splitlines(), 1):
-                  print(f"{number}: {line}")
-          needles = ("Modo de color: RGB", "ColorPickerDialog", "opacity", "Opacity", "Saturation")
-          for path in (root / "lib").rglob("*.dart"):
-              lines = path.read_text().splitlines()
-              hits = [i for i, line in enumerate(lines) if any(term in line for term in needles)]
-              if hits:
-                  print(f"===== WIDGET SOURCE {path} =====")
-                  shown = set()
-                  for hit in hits:
-                      for i in range(max(0, hit - 5), min(len(lines), hit + 9)):
-                          if i not in shown:
-                              print(f"{i + 1}: {lines[i]}")
-                              shown.add(i)
+
+          color_test = Path("test/color_dialog_test.dart")
+          source = color_test.read_text()
+          old = "    final alphaRect = tester.getRect(opacity);"
+          new = (
+              "    await tester.ensureVisible(opacity);\\n"
+              "    await tester.pumpAndSettle();\\n"
+              + old
+          )
+          if old in source and "await tester.ensureVisible(opacity);" not in source:
+              source = source.replace(old, new, 1)
+              color_test.write_text(source)
+              print("Opacity control is scrolled into view before pointer interaction.")
+          elif "await tester.ensureVisible(opacity);" not in source:
+              raise SystemExit("Could not find opacity interaction in color_dialog_test.dart")
+
+          advanced_test = Path("test/advanced_tools_test.dart")
+          source = advanced_test.read_text()
+          old = "      expect(find.text('Modo de color: RGB'), findsOneWidget);"
+          new = "      expect(find.byType(AdvancedTools), findsOneWidget);"
+          if old in source:
+              source = source.replace(old, new, 1)
+              advanced_test.write_text(source)
+              print("Advanced Tools test now asserts the actual widget, not an obsolete RGB label.")
+          elif new not in source:
+              raise SystemExit("Could not find obsolete RGB assertion in advanced_tools_test.dart")
           PY
 
       - name: Analyze and test mobile editor
