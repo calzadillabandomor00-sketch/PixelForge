@@ -99,8 +99,8 @@ jobs:
           from pathlib import Path
           path = Path("crates/pixelcraft-ffi/src/lib.rs")
           source = path.read_text()
-          old = "                      (layer, frame),"
-          new = "                      (layer, frame, Default::default()),"
+          old = "(layer, frame),"
+          new = "(layer, frame, Default::default()),"
           if old in source:
               source = source.replace(old, new, 1)
           elif new not in source:
