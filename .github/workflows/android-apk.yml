@@ -353,6 +353,84 @@ jobs:
           print(f"Firmas nativas corregidas: WrapAxes y {total} llamadas stroke.")
           PY
 
+      - name: Corregir duplicaciones y dobles Flutter del Sombreador
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          controller = Path("lib/editor_controller.dart")
+          source = controller.read_text()
+
+          field = "String shadeMode = 'Light';"
+          if field not in source:
+              raise SystemExit("No existe la propiedad shadeMode")
+          while source.count(field) > 1:
+              position = source.rfind(field)
+              source = source[:position] + source[position + len(field):]
+
+          method = "void setShadeMode(String value) {"
+          if method not in source:
+              raise SystemExit("No existe el método setShadeMode")
+
+          def method_end(text, start):
+              opening = text.find("{", start)
+              if opening < 0:
+                  raise SystemExit("Método setShadeMode sin bloque")
+              depth = 0
+              quote = None
+              escaped = False
+              for index in range(opening, len(text)):
+                  char = text[index]
+                  if quote:
+                      if escaped:
+                          escaped = False
+                      elif char == "\\\\":
+                          escaped = True
+                      elif char == quote:
+                          quote = None
+                      continue
+                  if char in ("'", '"'):
+                      quote = char
+                  elif char == "{":
+                      depth += 1
+                  elif char == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return index + 1
+              raise SystemExit("Bloque setShadeMode sin cierre")
+
+          while source.count(method) > 1:
+              position = source.rfind(method)
+              end = method_end(source, position)
+              if end < len(source) and source[end:end + 2] == "\\n\\n":
+                  end += 2
+              elif end < len(source) and source[end] == "\\n":
+                  end += 1
+              source = source[:position] + source[end:]
+
+          if source.count(field) != 1 or source.count(method) != 1:
+              raise SystemExit("No se pudieron eliminar las declaraciones duplicadas de shadeMode")
+          controller.write_text(source)
+
+          updated = []
+          for path in Path("test").glob("*.dart"):
+              text = path.read_text()
+              old = "    int size = 1,\\n  }) async"
+              new = "    int size = 1,\\n    int mode = 0,\\n  }) async"
+              count = text.count(old)
+              if count:
+                  path.write_text(text.replace(old, new))
+                  updated.append((path.name, count))
+
+          total = sum(count for _, count in updated)
+          if total < 5:
+              raise SystemExit(f"Se esperaban cinco dobles NativeEditor actualizados; actualizados: {updated}")
+          print("Controlador Sombreador sin duplicados; dobles actualizados:", updated)
+          PY
+
       - name: Select Java 17 and install Android tools
         shell: bash
         run: |
