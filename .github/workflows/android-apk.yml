@@ -82,7 +82,7 @@ jobs:
           base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-phase-3.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-phase-3.patch"
           patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-phase-3.patch"
 
-      - name: Apply PixelForge Sombreador and pixel-art conversion
+      - name: Apply PixelForge Sombreador, pixel-art conversion and drawing symmetry
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
         shell: bash
         run: |
@@ -201,6 +201,7 @@ jobs:
           python3 checks/android-ci-apk-test.py
           python3 checks/android-release-test.py
           python3 checks/workspace-boundaries.py
+          cargo +1.95.0 fmt --all
           cargo +1.95.0 fmt --all --check
           cargo +1.95.0 clippy --locked -p pixelcraft-core -p pixelcraft-automation -p pixelcraft-ffi --all-targets -- -D warnings
           cargo +1.95.0 test --locked -p pixelcraft-core -p pixelcraft-automation -p pixelcraft-ffi
