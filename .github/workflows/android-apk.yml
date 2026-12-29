@@ -211,95 +211,37 @@ jobs:
           fi
           python3 - <<'PY'
           from pathlib import Path
-          path = Path("flutter/pixelcraft_mobile/lib/widgets/document_tools.dart")
+          path = Path("flutter/pixelcraft_mobile/lib/widgets/advanced_tools.dart")
           source = path.read_text()
-          helper = """Future<Map<String, dynamic>?> askPixelArtDimensions(BuildContext context) =>
-              showDialog<Map<String, dynamic>>(
-                context: context,
-                builder: (_) => const _PixelArtDimensionsDialog(),
-              );
-
-          class _PixelArtDimensionsDialog extends StatefulWidget {
-            const _PixelArtDimensionsDialog();
-            @override
-            State<_PixelArtDimensionsDialog> createState() => _PixelArtDimensionsDialogState();
-          }
-
-          class _PixelArtDimensionsDialogState extends State<_PixelArtDimensionsDialog> {
-            final width = TextEditingController(text: '32');
-            final height = TextEditingController(text: '32');
-            bool keepAspect = true;
-            String? validation;
-            @override
-            void dispose() {
-              width.dispose();
-              height.dispose();
-              super.dispose();
-            }
-            void submit() {
-              final w = int.tryParse(width.text.trim());
-              final h = int.tryParse(height.text.trim());
-              if (w == null || w < 1 || w > 256 || (!keepAspect && (h == null || h < 1 || h > 256))) {
-                setState(() => validation = 'Usa valores entre 1 y 256 píxeles.');
-                return;
-              }
-              Navigator.pop(context, {'width': w, 'height': h ?? 32, 'keepAspect': keepAspect});
-            }
-            @override
-            Widget build(BuildContext context) => AlertDialog(
-              title: const Text('Convertir imagen a Pixel Art'),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('La imagen se reducirá a una resolución real y se abrirá como un lienzo editable.'),
-                const SizedBox(height: 12),
-                TextField(controller: width, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Ancho (píxeles)')),
-                TextField(controller: height, enabled: !keepAspect, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Alto (píxeles)', helperText: keepAspect ? 'Se calcula según la proporción original.' : null)),
-                CheckboxListTile(contentPadding: EdgeInsets.zero, value: keepAspect, onChanged: (value) => setState(() => keepAspect = value ?? true), title: const Text('Mantener proporción'), controlAffinity: ListTileControlAffinity.leading),
-                if (validation != null) Text(validation!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ]),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-                FilledButton(onPressed: submit, child: const Text('Elegir imagen')),
-              ],
-            );
-          }
-
-          """
-          anchor = "void showDocumentTools("
           if "Future<Map<String, dynamic>?> askPixelArtDimensions" not in source:
-              if anchor not in source:
-                  raise SystemExit("No se encontró ancla para el diálogo Pixel Art")
-              source = source.replace(anchor, helper + anchor, 1)
-          tile = """                    ListTile(
-                      leading: const Icon(Icons.image_search_outlined),
-                      title: const Text('Convertir imagen a Pixel Art…'),
-                      subtitle: const Text('Crear un lienzo de baja resolución editable'),
-                      enabled: enabled,
-                      onTap: enabled ? () async {
-                        final options = await askPixelArtDimensions(context);
-                        if (options == null || !context.mounted) return;
-                        await e.importPixelArt(
-                          targetWidth: options['width'] as int,
-                          targetHeight: options['height'] as int,
-                          keepAspect: options['keepAspect'] as bool,
-                        );
-                      } : null,
-                    ),
+              raise SystemExit("El diálogo Pixel Art no quedó integrado en AdvancedTools")
+          tile = """ListTile(
+            leading: const Icon(Icons.image_search_outlined),
+            title: const Text('Convertir imagen a Pixel Art…'),
+            subtitle: const Text('Crear un lienzo de baja resolución editable'),
+            enabled: enabled,
+            onTap: enabled ? () async {
+              final options = await askPixelArtDimensions(context);
+              if (options == null || !context.mounted) return;
+              await e.importPixelArt(
+                targetWidth: options['width'] as int,
+                targetHeight: options['height'] as int,
+                keepAspect: options['keepAspect'] as bool,
+              );
+            } : null,
+          ),
           """
-          marker = "if (section == 0) ...["
+          marker = "Text('Tilemaps'"
           if "Convertir imagen a Pixel Art…" not in source:
-              start = source.find(marker)
-              if start < 0:
-                  raise SystemExit("No se encontró la sección de capas para conversión Pixel Art")
-              line_start = source.rfind("\n", 0, start) + 1
-              line_end = source.find("\n", start)
-              indent = source[line_start:start]
-              if line_end < 0:
-                  raise SystemExit("La sección de capas no tiene fin de línea")
-              tile_lines = tile.rstrip().splitlines()
+              position = source.find(marker)
+              if position < 0:
+                  raise SystemExit("No se encontró el panel Forja para agregar la conversión Pixel Art")
+              line_start = source.rfind("\\n", 0, position) + 1
+              indent = source[line_start:position]
               import textwrap
-              tile_lines = textwrap.dedent(tile).rstrip().splitlines()
-              inserted = "\n".join(indent + "  " + line for line in tile_lines) + "\n"
-              source = source[:line_end + 1] + inserted + source[line_end + 1:]
+              lines = textwrap.dedent(tile).rstrip().splitlines()
+              inserted = "\\n".join(indent + line for line in lines) + "\\n"
+              source = source[:line_start] + inserted + source[line_start:]
           path.write_text(source)
           print("Diálogo y acceso a conversión Pixel Art integrados en DocumentPanel.")
           PY
