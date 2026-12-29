@@ -291,10 +291,10 @@ jobs:
               position = source.find(marker)
               if position < 0:
                   raise SystemExit("No se encontró el panel Forja para agregar la conversión Pixel Art")
-              line_start = source.rfind("\\n", 0, position) + 1
+              line_start = source.rfind(chr(10), 0, position) + 1
               indent = source[line_start:position]
               lines = textwrap.dedent(tile).rstrip().splitlines()
-              inserted = "\\n".join(indent + line for line in lines) + "\\n"
+              inserted = chr(10).join(indent + line for line in lines) + chr(10)
               source = source[:line_start] + inserted + source[line_start:]
           path.write_text(source)
           print("Herramientas de Sombreador y conversión Pixel Art integradas.")
