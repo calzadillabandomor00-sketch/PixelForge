@@ -432,6 +432,12 @@ jobs:
               source = source.replace(null_check, "if (", 1)
           elif "if (_disposed ||" not in source:
               raise SystemExit("No se encontró la validación obsoleta de info")
+          debug_lines = source.splitlines()
+          for index, line in enumerate(debug_lines):
+              if "== null" in line or "!= null" in line:
+                  print(f"NULLCHECK {index + 1}: {line.strip()}")
+          for index in range(max(0, 1716), min(len(debug_lines), 1726)):
+              print(f"EDITOR_CONTROLLER {index + 1}: {debug_lines[index]}")
           controller.write_text(source)
 
           updated = []
