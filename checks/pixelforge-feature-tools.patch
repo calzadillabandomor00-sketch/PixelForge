@@ -1,0 +1,719 @@
+--- a/crates/pixelcraft-ffi/src/lib.rs
++++ b/crates/pixelcraft-ffi/src/lib.rs
+@@ -26,9 +26,11 @@
+ }
+ struct Stroke {
+     base: Document,
++    base_pixels: Vec<[u8; 4]>,
+     last: (i32, i32),
+     color: [u8; 4],
+     size: i32,
++    mode: u32,
+ }
+ struct MobileSession {
+     editor: EditorSession,
+@@ -463,8 +465,9 @@
+         points: &[(i32, i32)],
+         color: u32,
+         size: u32,
++        mode: u32,
+     ) -> Result<(), String> {
+-        if phase > 3 {
++        if phase > 3 || mode > 2 {
+             return Err("Invalid stroke phase".into());
+         }
+         if phase == 3 {
+@@ -500,44 +503,78 @@
+         let next = self.next_revision()?;
+         let checkpoint = self.editor.doc.clone();
+         if phase == 0 {
++            let l = self.editor.layer;
++            let base_pixels = self.editor.doc.layer_pixels(l, self.editor.frame);
+             self.stroke = Some(Stroke {
+                 base: self.editor.doc.clone(),
++                base_pixels,
+                 last: points[0],
+                 color: color.to_le_bytes(),
+                 size: size as i32,
++                mode,
+             });
+         }
+         let mask = selection::brush_mask(&self.editor);
+         let stroke = self.stroke.as_mut().expect("validated stroke");
++        if stroke.mode != mode {
++            return Err("Sombreador mode cannot change during a stroke".into());
++        }
+         let previous_point = stroke.last;
++        let layer = self.editor.layer;
++        let frame = self.editor.frame;
++        let brush_size = stroke.size;
++        let stroke_color = stroke.color;
++        let shade_mode = stroke.mode;
++        let base_pixels = stroke.base_pixels.clone();
+         let options = pixelcraft_core::productivity::BrushOptions {
+             mask,
+             ..Default::default()
+         };
+         for &point in points {
+-            if options.mask.is_some() {
++            if shade_mode == 0 {
++                if options.mask.is_some() {
++                    let _: Result<(), std::convert::Infallible> =
++                        pixelcraft_core::model::line_pixels(stroke.last, point, |p| {
++                            pixelcraft_core::productivity::paint_brush(
++                                &mut self.editor.doc,
++                                layer,
++                                frame,
++                                p,
++                                stroke_color,
++                                brush_size,
++                                &options,
++                            );
++                            Ok(())
++                        });
++                } else {
++                    self.editor.doc.line(
++                        layer,
++                        frame,
++                        stroke.last,
++                        point,
++                        stroke_color,
++                        brush_size,
++                    );
++                }
++            } else {
+                 let _: Result<(), std::convert::Infallible> =
+                     pixelcraft_core::model::line_pixels(stroke.last, point, |p| {
+-                        pixelcraft_core::productivity::paint_brush(
++                        pixelcraft_core::productivity::paint_brush_using(
+                             &mut self.editor.doc,
+-                            self.editor.layer,
+-                            self.editor.frame,
++                            (layer, frame),
+                             p,
+-                            stroke.color,
+-                            stroke.size,
++                            [0, 0, 0, 0],
++                            brush_size,
+                             &options,
++                            |doc, index, _| {
++                                let source = base_pixels[index];
++                                if source[3] != 0 {
++                                    doc.set_pixel(
++                                        layer,
++                                        frame,
++                                        index,
++                                        shade_pixel(source, shade_mode),
++                                    );
++                                }
++                            },
+                         );
+                         Ok(())
+                     });
+-            } else {
+-                self.editor.doc.line(
+-                    self.editor.layer,
+-                    self.editor.frame,
+-                    stroke.last,
+-                    point,
+-                    stroke.color,
+-                    stroke.size,
+-                );
+             }
+             stroke.last = point;
+         }
+@@ -630,10 +667,121 @@
+         }
+     })
+ }
++fn hue_channel(p: f32, q: f32, mut t: f32) -> f32 {
++    if t < 0.0 {
++        t += 1.0;
++    }
++    if t > 1.0 {
++        t -= 1.0;
++    }
++    if t < 1.0 / 6.0 {
++        return p + (q - p) * 6.0 * t;
++    }
++    if t < 1.0 / 2.0 {
++        return q;
++    }
++    if t < 2.0 / 3.0 {
++        return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
++    }
++    p
++}
++
++fn shade_pixel(pixel: [u8; 4], mode: u32) -> [u8; 4] {
++    let r = pixel[0] as f32 / 255.0;
++    let g = pixel[1] as f32 / 255.0;
++    let b = pixel[2] as f32 / 255.0;
++    let max = r.max(g).max(b);
++    let min = r.min(g).min(b);
++    let light = (max + min) * 0.5;
++    let delta = max - min;
++    let mut hue = if delta == 0.0 {
++        0.0
++    } else if max == r {
++        ((g - b) / delta).rem_euclid(6.0) / 6.0
++    } else if max == g {
++        ((b - r) / delta + 2.0) / 6.0
++    } else {
++        ((r - g) / delta + 4.0) / 6.0
++    };
++    let saturation = if delta == 0.0 {
++        0.0
++    } else {
++        delta / (1.0 - (2.0 * light - 1.0).abs())
++    };
++    let target_hue = if mode == 1 {
++        38.0 / 360.0
++    } else {
++        225.0 / 360.0
++    };
++    let hue_delta = (target_hue - hue + 0.5).rem_euclid(1.0) - 0.5;
++    hue = (hue + hue_delta * 0.10).rem_euclid(1.0);
++    let light = if mode == 1 {
++        light + (1.0 - light) * 0.34
++    } else {
++        light * 0.58
++    };
++    let saturation = (saturation * if mode == 1 { 1.04 } else { 1.10 }).clamp(0.0, 1.0);
++    let (nr, ng, nb) = if saturation == 0.0 {
++        (light, light, light)
++    } else {
++        let q = if light < 0.5 {
++            light * (1.0 + saturation)
++        } else {
++            light + saturation - light * saturation
++        };
++        let p = 2.0 * light - q;
++        (
++            hue_channel(p, q, hue + 1.0 / 3.0),
++            hue_channel(p, q, hue),
++            hue_channel(p, q, hue - 1.0 / 3.0),
++        )
++    };
++    [
++        (nr * 255.0).round().clamp(0.0, 255.0) as u8,
++        (ng * 255.0).round().clamp(0.0, 255.0) as u8,
++        (nb * 255.0).round().clamp(0.0, 255.0) as u8,
++        pixel[3],
++    ]
++}
++
++#[cfg(test)]
++mod shading_tests {
++    use super::shade_pixel;
++
++    fn brightness(pixel: [u8; 4]) -> u32 {
++        2126 * u32::from(pixel[0])
++            + 7152 * u32::from(pixel[1])
++            + 722 * u32::from(pixel[2])
++    }
++
++    #[test]
++    fn illumination_is_brighter_and_preserves_alpha() {
++        let source = [54, 132, 61, 173];
++        let result = shade_pixel(source, 1);
++        assert!(brightness(result) > brightness(source));
++        assert_eq!(result[3], source[3]);
++    }
++
++    #[test]
++    fn shadow_is_darker_and_preserves_alpha() {
++        let source = [54, 132, 61, 173];
++        let result = shade_pixel(source, 2);
++        assert!(brightness(result) < brightness(source));
++        assert_eq!(result[3], source[3]);
++    }
++}
++
+ /// Phase begin=0, extend=1, finish=2, cancel=3. Input: ≤256 little-endian i32 x/y pairs.
+ #[unsafe(no_mangle)]
+-pub extern "C" fn pc_stroke(h: u64, phase: u32, buffer: u64, color: u32, size: u32) -> i32 {
++pub extern "C" fn pc_stroke(h: u64, encoded_phase: u32, buffer: u64, color: u32, size: u32) -> i32 {
+     catch_unwind(AssertUnwindSafe(|| {
++        let phase = encoded_phase & 0xff;
++        let mode = encoded_phase >> 8;
++        if mode > 2 {
++            return -4;
++        }
+         let r = &mut *registry().lock().unwrap_or_else(|p| p.into_inner());
+         let points = if buffer == 0 {
+             vec![]
+@@ -657,7 +805,7 @@
+         let Some(s) = r.sessions.get_mut(&h) else {
+             return -1;
+         };
+-        if s.stroke(phase, &points, color, size).is_err() {
++        if s.stroke(phase, &points, color, size, mode).is_err() {
+             -3
+         } else {
+             0
+         }
+     }))
+     .unwrap_or(-99)
+ }
+--- a/flutter/pixelcraft_mobile/lib/bridge/native_editor.dart
++++ b/flutter/pixelcraft_mobile/lib/bridge/native_editor.dart
+@@ -90,6 +90,7 @@
+     int phase = 0,
+     int color = 0,
+     int size = 1,
++    int mode = 0,
+   }) async {
+     if (_closed) throw StateError('Editor is closed');
+     if (_fatal != null) throw StateError(_fatal!);
+@@ -109,6 +110,7 @@
+       'phase': phase,
+       'color': color,
+       'size': size,
++      'mode': mode,
+       'input': input == null ? null : TransferableTypedData.fromList([input]),
+     });
+     return result.future;
+@@ -166,16 +168,17 @@
+       }
+       if (command['action'] == 'stroke') {
+         final phase = command['phase'] as int, size = command['size'] as int;
++        final mode = command['mode'] as int? ?? 0;
+         if ((phase == 1 || phase == 2) && size != strokeSize) {
+           native.read(native.request(session, 31, size, 0, 0));
+         }
+         if (phase != 3) strokeSize = size;
+         final status = native.stroke(
+           session,
+-          command['phase'] as int,
++          phase | (mode << 8),
+           input,
+           command['color'] as int,
+-          command['size'] as int,
++          size,
+         );
+         if (status != 0) {
+           native.stroke(session, 3, 0, 0, 1);
+@@ -128,6 +128,8 @@
+   }
+ 
+   String tool = 'Draw';
++  String shadeMode = 'Light';
++  int get _strokeMode => gestureTool == 'Shade' ? (shadeMode == 'Light' ? 1 : 2) : 0;
+   Rect? get selection {
+     final bounds = state['selection'] as List?;
+     if (bounds == null) return null;
+@@ -454,6 +456,7 @@
+           input: _packet([point]),
+           color: strokeColor,
+           size: size,
++          mode: _strokeMode,
+         ),
+         quiet: true,
+       ),
+@@ -489,6 +492,7 @@
+           input: _packet(points),
+           color: _rgba,
+           size: _strokeSize,
++          mode: _strokeMode,
+         ),
+         quiet: true,
+       ).whenComplete(() => _flushing = false),
+@@ -564,6 +568,7 @@
+         input: _packet(points),
+         color: _rgba,
+         size: _strokeSize,
++        mode: _strokeMode,
+       ),
+     );
+     if (result != null) {
+@@ -769,6 +774,13 @@
+     }
+   }
+ 
++  void setShadeMode(String value) {
++    if (!drawing && !busy && (value == 'Light' || value == 'Shadow')) {
++      shadeMode = value;
++      _notify();
++    }
++  }
++
+   void setColor(int value) {
+     if (!drawing && !busy) {
+       color = value;
+@@ -971,6 +983,104 @@
+     }
+   }
+ 
++  Future<void> importPixelArt({
++    required int targetWidth,
++    required int targetHeight,
++    required bool keepAspect,
++  }) async {
++    if (_initializing || _fileBusy || _pendingActions > 0 || recoveryPending || drawing) return;
++    if (targetWidth < 1 || targetWidth > 256 || targetHeight < 1 || targetHeight > 256) {
++      error = 'Choose dimensions from 1 to 256 pixels.';
++      _notify();
++      return;
++    }
++    await flushRecovery();
++    if (_disposed || busy || drawing || !ready) return;
++    _discardHandoff = false;
++    busy = true;
++    importing = true;
++    final generation = ++_importGeneration;
++    status = 'Preparing pixel-art image…';
++    _notify();
++    ui.Image? sourceImage;
++    ui.Image? pixelImage;
++    try {
++      final loaded = await storage.invokeMapMethod<String, dynamic>('openDocument');
++      if (loaded == null || generation != _importGeneration) {
++        status = 'Image conversion cancelled';
++        return;
++      }
++      final bytes = loaded['bytes'] as Uint8List;
++      final codec = await ui.instantiateImageCodec(bytes);
++      try {
++        final frame = await codec.getNextFrame();
++        sourceImage = frame.image;
++      } finally {
++        codec.dispose();
++      }
++      if (generation != _importGeneration) {
++        status = 'Image conversion cancelled';
++        return;
++      }
++      final source = sourceImage;
++      if (source == null) throw StateError('Could not decode the selected image.');
++      final proportionalHeight = (targetWidth * source.height / source.width).round();
++      if (keepAspect && proportionalHeight > 256) {
++        throw StateError('The proportional height exceeds 256 pixels. Reduce the width or disable proportional sizing.');
++      }
++      final resolvedHeight = keepAspect ? proportionalHeight.clamp(1, 256).toInt() : targetHeight;
++      final recorder = ui.PictureRecorder();
++      final canvas = ui.Canvas(recorder);
++      canvas.drawImageRect(
++        source,
++        ui.Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
++        ui.Rect.fromLTWH(0, 0, targetWidth.toDouble(), resolvedHeight.toDouble()),
++        ui.Paint()..filterQuality = ui.FilterQuality.medium,
++      );
++      pixelImage = await recorder.endRecording().toImage(targetWidth, resolvedHeight);
++      final png = await pixelImage.toByteData(format: ui.ImageByteFormat.png);
++      if (png == null) throw StateError('Could not encode the pixel-art image.');
++      final pngBytes = Uint8List.view(png.buffer, png.offsetInBytes, png.lengthInBytes);
++      if (generation != _importGeneration) {
++        status = 'Image conversion cancelled';
++        return;
++      }
++      final prepared = await _enqueue(
++        () => native.send('request', op: 28, a: 1, input: pngBytes),
++        accept: () => generation == _importGeneration,
++      );
++      if (prepared == null || generation != _importGeneration) {
++        await _enqueue(() => native.send('request', op: 30));
++        status = 'Image conversion cancelled';
++        return;
++      }
++      importing = false;
++      _notify();
++      final result = await _enqueue(
++        () => native.send('request', op: 29, a: state['revision'] as int),
++      );
++      if (result != null) {
++        savedKey = loaded['key'] as String?;
++        final name = loaded['name'] as String? ?? 'Imported image';
++        title = 'Pixel Art · $name';
++        documentGeneration++;
++        status = 'Pixel art created · $targetWidth × $resolvedHeight';
++        _scheduleRecovery();
++      }
++    } catch (e) {
++      error = 'Could not convert image: $e';
++      status = 'Your current canvas is unchanged';
++      await _enqueue(() => native.send('request', op: 30), quiet: true);
++    } finally {
++      sourceImage?.dispose();
++      pixelImage?.dispose();
++      importing = false;
++      busy = false;
++      _scheduleRecovery();
++      _notify();
++    }
++  }
++
+   Future<void> importReference() async {
+     if (busy || drawing || !ready) return;
+     final sourceGeneration = documentGeneration;
+@@ -522,13 +522,14 @@
+                                           'Select',
+                                         ),
+                                         (Icons.pan_tool_outlined, 'Pan'),
++                                        (Icons.wb_sunny_outlined, 'Shade'),
+                                       ])
+                                         Padding(
+                                           padding: const EdgeInsets.symmetric(
+                                             vertical: 3,
+                                           ),
+                                           child: IconButton.filledTonal(
+-                                            tooltip: tool.$2,
++                                            tooltip: tool.$2 == 'Shade' ? 'Sombreador' : tool.$2,
+                                             isSelected: editor.tool == tool.$2,
+                                             style: IconButton.styleFrom(
+                                               backgroundColor:
+@@ -546,6 +547,25 @@
+                                             icon: Icon(tool.$1),
+                                           ),
+                                         ),
++                                      if (editor.tool == 'Shade') ...[
++                                        const Divider(height: 12),
++                                        IconButton.filledTonal(
++                                          tooltip: 'Iluminación',
++                                          isSelected: editor.shadeMode == 'Light',
++                                          onPressed: editor.busy || editor.drawing
++                                              ? null
++                                              : () => editor.setShadeMode('Light'),
++                                          icon: const Icon(Icons.wb_sunny_outlined),
++                                        ),
++                                        IconButton.filledTonal(
++                                          tooltip: 'Sombras',
++                                          isSelected: editor.shadeMode == 'Shadow',
++                                          onPressed: editor.busy || editor.drawing
++                                              ? null
++                                              : () => editor.setShadeMode('Shadow'),
++                                          icon: const Icon(Icons.dark_mode_outlined),
++                                        ),
++                                      ],
+                                       IconButton(
+                                         tooltip: 'Selection options',
+                                         onPressed: available
+@@ -52,6 +52,61 @@
+   );
+ }
+ 
++Future<Map<String, dynamic>?> askPixelArtDimensions(BuildContext context) =>
++    showDialog<Map<String, dynamic>>(
++      context: context,
++      builder: (_) => const _PixelArtDimensionsDialog(),
++    );
++
++class _PixelArtDimensionsDialog extends StatefulWidget {
++  const _PixelArtDimensionsDialog();
++  @override
++  State<_PixelArtDimensionsDialog> createState() => _PixelArtDimensionsDialogState();
++}
++
++class _PixelArtDimensionsDialogState extends State<_PixelArtDimensionsDialog> {
++  final width = TextEditingController(text: '32');
++  final height = TextEditingController(text: '32');
++  bool keepAspect = true;
++  String? validation;
++  @override
++  void dispose() {
++    width.dispose();
++    height.dispose();
++    super.dispose();
++  }
++
++  void submit() {
++    final w = int.tryParse(width.text.trim());
++    final h = int.tryParse(height.text.trim());
++    if (w == null || w < 1 || w > 256 || (!keepAspect && (h == null || h < 1 || h > 256))) {
++      setState(() => validation = 'Usa valores entre 1 y 256 píxeles.');
++      return;
++    }
++    Navigator.pop(context, {'width': w, 'height': h ?? 32, 'keepAspect': keepAspect});
++  }
++
++  @override
++  Widget build(BuildContext context) => AlertDialog(
++    title: const Text('Convertir imagen a Pixel Art'),
++    content: Column(
++      mainAxisSize: MainAxisSize.min,
++      children: [
++        const Text('La imagen se reducirá a una resolución real y se abrirá como un lienzo editable.'),
++        const SizedBox(height: 12),
++        TextField(controller: width, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Ancho (píxeles)')),
++        TextField(controller: height, enabled: !keepAspect, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Alto (píxeles)', helperText: keepAspect ? 'Se calcula según la proporción original.' : null)),
++        CheckboxListTile(contentPadding: EdgeInsets.zero, value: keepAspect, onChanged: (value) => setState(() => keepAspect = value ?? true), title: const Text('Mantener proporción'), controlAffinity: ListTileControlAffinity.leading),
++        if (validation != null) Text(validation!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
++      ],
++    ),
++    actions: [
++      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
++      FilledButton(onPressed: submit, child: const Text('Elegir imagen')),
++    ],
++  );
++
+ void showDocumentTools(
+   BuildContext context,
+   EditorController editor, {
+   int tab = 0,
+ }) => showModalBottomSheet<void>(
+   context: context,
+   isScrollControlled: true,
+   showDragHandle: true,
+   constraints: const BoxConstraints(maxWidth: 640),
+   builder: (_) => SizedBox(
+     height: MediaQuery.sizeOf(context).height * .72,
+     child: DocumentPanel(editor: editor, section: tab),
+   ),
+ );
+
+/// Context-specific controls. Layer rows stay visible rather than hidden in a selector.
+class DocumentPanel extends StatelessWidget {
+  final EditorController editor;
+  final int section;
+  const DocumentPanel({super.key, required this.editor, this.section = 0});
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: editor,
+    builder: (context, _) {
+      final e = editor;
+      final enabled = e.ready && !e.busy && !e.drawing;
+      final layer = (e.state['layer'] as int?) ?? 0,
+          frame = (e.state['frame'] as int?) ?? 0;
+      final layers = e.state['layers'] as List? ?? [],
+          frames = (e.state['frames'] as int?) ?? 1;
+      final current = layers.isEmpty
+          ? <String, dynamic>{}
+          : layers[layer] as Map;
+      final tags = e.state['tags'] as List? ?? [];
+      Widget action(String label, IconData icon, VoidCallback? call) =>
+          ListTile(
+            leading: Icon(icon),
+            title: Text(label),
+            enabled: enabled && call != null,
+            onTap: enabled ? call : null,
+          );
+      return SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      [
+                        'Layers',
+                        'Frame ${frame + 1} of $frames',
+                        'Animation tags',
+                        'Selection',
+                      ][section],
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close panel',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            if (e.error != null)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  e.error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 16),
+                children: [
+                  if (section == 0) ...[
+                    ListTile(
+                      leading: const Icon(Icons.image_search_outlined),
+                      title: const Text('Convertir imagen a Pixel Art…'),
+                      subtitle: const Text('Crear un lienzo de baja resolución editable'),
+                      enabled: enabled,
+                      onTap: enabled ? () async {
+                        final options = await askPixelArtDimensions(context);
+                        if (options == null || !context.mounted) return;
+                        await e.importPixelArt(
+                          targetWidth: options['width'] as int,
+                          targetHeight: options['height'] as int,
+                          keepAspect: options['keepAspect'] as bool,
+                        );
+                      } : null,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          FilledButton.tonalIcon(
+                            onPressed: enabled && layers.length < 32
+                                ? () => e.addLayer()
+                                : null,
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add layer'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: enabled && layers.length < 32
+                                ? () => e.addLayer(group: true)
+                                : null,
+                            icon: const Icon(Icons.create_new_folder_outlined),
+                            label: const Text('Add group'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final item in layers.asMap().entries.toList().reversed)
+                      LayerRow(editor: e, index: item.key),
+                  ],
+                  if (section == 1) ...[
+                    SwitchListTile(
+                      title: const Text('Onion skin'),
+                      subtitle: const Text('Adjacent frames on canvas'),
+                      value: e.onionSkin,
+                      onChanged: enabled ? (v) => e.setOnionSkin(v) : null,
+                    ),
+                    action(
+                      'Add blank frame',
+                      Icons.add,
+                      frames < 64 ? () => e.addFrame() : null,
+                    ),
+                    action(
+                      'Duplicate frame',
+                      Icons.copy_outlined,
+                      frames < 64 ? () => e.addFrame(duplicate: true) : null,
+                    ),
+                    action('Frame duration', Icons.timer_outlined, () async {
+                      final text = await askText(
+                        context,
+                        'Duration in milliseconds',
+                        '${e.state['durations'][frame]}',
+                        number: true,
+                      );
+                      if (text == null) return;
+                      final value = int.tryParse(text);
+                      if (value == null || value < 1 || value > 65535) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Use 1–65535 milliseconds.'),
+                            ),
+                          );
+                        }
+                        return;
+                      }
+                      await e.edits([
+                        {'op': 'set-frame', 'duration': value},
+                      ]);
+                    }),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}

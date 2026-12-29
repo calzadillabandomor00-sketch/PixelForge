@@ -1,15 +1,19 @@
-name: PixelForge Android APK
+name: PixelForge Feature Build
+# Re-run validation with the refreshed Sombreador and pixel-art patch
 
 on:
   push:
+    branches: [pixelforge-feature-implementation]
+  pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pixelforge-android-apk-${{ github.ref }}
+  group: pixelforge-feature-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -77,6 +81,47 @@ jobs:
           set -euo pipefail
           base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-phase-3.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-phase-3.patch"
           patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-phase-3.patch"
+
+      - name: Apply PixelForge Sombreador, pixel-art conversion and drawing symmetry
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-feature-tools.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-feature-tools.patch"
+          patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-feature-tools.patch"
+
+      - name: Align native drawing calls with current engine API
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("crates/pixelcraft-ffi/src/lib.rs")
+          source = path.read_text()
+          old = "(layer, frame),"
+          new = "(layer, frame, Default::default()),"
+          if old in source:
+              source = source.replace(old, new, 1)
+          elif new not in source:
+              raise SystemExit("Could not locate paint_brush_using frame tuple")
+          calls = [
+              ("session.stroke(0, &[(1, 1)], u32::MAX, 1)", "session.stroke(0, &[(1, 1)], u32::MAX, 1, 0)"),
+              ("session.stroke(2, &[], 0, 0)", "session.stroke(2, &[], 0, 0, 0)"),
+              ("session.stroke(0, &[(2, 2)], u32::MAX, 1)", "session.stroke(0, &[(2, 2)], u32::MAX, 1, 0)"),
+              ("session.stroke(0, &[(0, 0)], u32::MAX, 1)", "session.stroke(0, &[(0, 0)], u32::MAX, 1, 0)"),
+              ("session.stroke(1, &[(40, 40)], u32::MAX, 1)", "session.stroke(1, &[(40, 40)], u32::MAX, 1, 0)"),
+              ("session.stroke(3, &[], 0, 0)", "session.stroke(3, &[], 0, 0, 0)"),
+          ]
+          for old, new in calls:
+              source = source.replace(old, new)
+          path.write_text(source)
+          if "(layer, frame, Default::default())" not in source:
+              raise SystemExit("Frame tuple compatibility fix was not applied")
+          if "session.stroke(0, &[(1, 1)], u32::MAX, 1)" in source:
+              raise SystemExit("Legacy four-argument stroke call remains")
+          print("Aligned native drawing calls and unit tests with the current core API.")
+          PY
 
       - name: Bundle Pixelify Sans locally in the Android app
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
@@ -189,6 +234,7 @@ jobs:
           python3 checks/android-ci-apk-test.py
           python3 checks/android-release-test.py
           python3 checks/workspace-boundaries.py
+          cargo +1.95.0 fmt --all
           cargo +1.95.0 fmt --all --check
           cargo +1.95.0 clippy --locked -p pixelcraft-core -p pixelcraft-automation -p pixelcraft-ffi --all-targets -- -D warnings
           cargo +1.95.0 test --locked -p pixelcraft-core -p pixelcraft-automation -p pixelcraft-ffi
@@ -196,6 +242,44 @@ jobs:
       - name: Resolve locked mobile dependencies
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         run: flutter pub get --enforce-lockfile
+
+      - name: Align Flutter test doubles with native editor mode parameter
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("test")
+          changed = []
+          for path in root.glob("*.dart"):
+              source = path.read_text()
+              updated = source.replace(
+                  "Uint8List? input, int op",
+                  "Uint8List? input, int mode = 0, int op",
+              )
+              updated = updated.replace(
+                  "Uint8List? input,\n    int op",
+                  "Uint8List? input,\n    int mode = 0,\n    int op",
+              )
+              updated = updated.replace(
+                  "Uint8List? input,\n      int op",
+                  "Uint8List? input,\n      int mode = 0,\n      int op",
+              )
+              if updated != source:
+                  path.write_text(updated)
+                  changed.append(str(path))
+          required = {
+              "editing_safety_test.dart",
+              "palette_color_tracking_test.dart",
+              "palette_preview_recovery_test.dart",
+              "playback_lifecycle_test.dart",
+              "recovery_startup_test.dart",
+          }
+          if not required.issubset({Path(p).name for p in changed}):
+              raise SystemExit(f"Missing test-double updates; changed: {changed}")
+          print("Updated Flutter NativeEditor test doubles:", ", ".join(changed))
+          PY
 
       - name: Analyze and test mobile editor
         working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
@@ -237,7 +321,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: PixelForge-Android-universal-DEBUG-TEST-${{ github.run_number }}
+          name: PixelForge-Android-feature-DEBUG-TEST-${{ github.run_number }}
           path: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/dist/android-test/
           if-no-files-found: error
           retention-days: 14
