@@ -196,25 +196,80 @@ jobs:
         run: |
           set -euo pipefail
           base64 -d "$GITHUB_WORKSPACE/checks/pixelforge-feature-tools.gz.b64" | gzip -d > "$RUNNER_TEMP/pixelforge-feature-tools.patch"
-          set +e
-          patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-feature-tools.patch"
-          patch_status=$?
-          set -e
-          reject="flutter/pixelcraft_mobile/lib/widgets/document_tools.dart.rej"
-          if [ "$patch_status" -ne 0 ]; then
-            if [ "$patch_status" -ne 1 ] || [ ! -s "$reject" ]; then
-              echo "Feature patch failed outside the known document-tools insertion."
-              exit "$patch_status"
-            fi
-            echo "Applying the document-tools entry at its current anchor."
-            rm -f "$reject"
-          fi
+          # The inherited final hunk is malformed: split the dialog and layer-panel
+          # changes into the maintained Flutter widget below.
+          grep -q '^@@ -52,6 +52,61 @@' "$RUNNER_TEMP/pixelforge-feature-tools.patch"
+          sed '/^@@ -52,6 +52,61 @@/,$d' "$RUNNER_TEMP/pixelforge-feature-tools.patch" > "$RUNNER_TEMP/pixelforge-feature-tools-clean.patch"
+          patch --batch --forward -p1 < "$RUNNER_TEMP/pixelforge-feature-tools-clean.patch"
           python3 - <<'PY'
           from pathlib import Path
+          import textwrap
+
           path = Path("flutter/pixelcraft_mobile/lib/widgets/advanced_tools.dart")
           source = path.read_text()
+          helper = """Future<Map<String, dynamic>?> askPixelArtDimensions(BuildContext context) =>
+              showDialog<Map<String, dynamic>>(
+                context: context,
+                builder: (_) => const _PixelArtDimensionsDialog(),
+              );
+
+          class _PixelArtDimensionsDialog extends StatefulWidget {
+            const _PixelArtDimensionsDialog();
+            @override
+            State<_PixelArtDimensionsDialog> createState() => _PixelArtDimensionsDialogState();
+          }
+
+          class _PixelArtDimensionsDialogState extends State<_PixelArtDimensionsDialog> {
+            final width = TextEditingController(text: '32');
+            final height = TextEditingController(text: '32');
+            bool keepAspect = true;
+            String? validation;
+
+            @override
+            void dispose() {
+              width.dispose();
+              height.dispose();
+              super.dispose();
+            }
+
+            void submit() {
+              final w = int.tryParse(width.text.trim());
+              final h = int.tryParse(height.text.trim());
+              if (w == null || w < 1 || w > 256 || (!keepAspect && (h == null || h < 1 || h > 256))) {
+                setState(() => validation = 'Usa valores entre 1 y 256 píxeles.');
+                return;
+              }
+              Navigator.pop(context, {'width': w, 'height': h ?? 32, 'keepAspect': keepAspect});
+            }
+
+            @override
+            Widget build(BuildContext context) => AlertDialog(
+              title: const Text('Convertir imagen a Pixel Art'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('La imagen se reducirá a una resolución real y se abrirá como un lienzo editable.'),
+                  const SizedBox(height: 12),
+                  TextField(controller: width, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Ancho (píxeles)')),
+                  TextField(controller: height, enabled: !keepAspect, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Alto (píxeles)', helperText: keepAspect ? 'Se calcula según la proporción original.' : null)),
+                  CheckboxListTile(contentPadding: EdgeInsets.zero, value: keepAspect, onChanged: (value) => setState(() => keepAspect = value ?? true), title: const Text('Mantener proporción'), controlAffinity: ListTileControlAffinity.leading),
+                  if (validation != null) Text(validation!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ],
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+                FilledButton(onPressed: submit, child: const Text('Elegir imagen')),
+              ],
+            );
+          }
+
+          """
           if "Future<Map<String, dynamic>?> askPixelArtDimensions" not in source:
-              raise SystemExit("El diálogo Pixel Art no quedó integrado en AdvancedTools")
+              anchor = "void showAdvancedTools("
+              if anchor not in source:
+                  raise SystemExit("No se encontró el ancla de AdvancedTools")
+              source = source.replace(anchor, helper + anchor, 1)
+
           tile = """ListTile(
             leading: const Icon(Icons.image_search_outlined),
             title: const Text('Convertir imagen a Pixel Art…'),
@@ -236,82 +291,13 @@ jobs:
               position = source.find(marker)
               if position < 0:
                   raise SystemExit("No se encontró el panel Forja para agregar la conversión Pixel Art")
-              line_start = source.rfind("\n", 0, position) + 1
+              line_start = source.rfind("\\n", 0, position) + 1
               indent = source[line_start:position]
-              import textwrap
               lines = textwrap.dedent(tile).rstrip().splitlines()
-              inserted = "\n".join(indent + line for line in lines) + "\n"
+              inserted = "\\n".join(indent + line for line in lines) + "\\n"
               source = source[:line_start] + inserted + source[line_start:]
           path.write_text(source)
-          print("Diálogo y acceso a conversión Pixel Art integrados en DocumentPanel.")
-          PY
-
-      - name: Compatibilizar llamadas del motor nativo
-        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("crates/pixelcraft-ffi/src/lib.rs")
-          source = path.read_text()
-          old = "(layer, frame),"
-          new = "(layer, frame, Default::default()),"
-          if old in source:
-              source = source.replace(old, new, 1)
-          elif new not in source:
-              raise SystemExit("No se encontró la llamada paint_brush_using")
-          calls = [
-              ("session.stroke(0, &[(1, 1)], u32::MAX, 1)", "session.stroke(0, &[(1, 1)], u32::MAX, 1, 0)"),
-              ("session.stroke(2, &[], 0, 0)", "session.stroke(2, &[], 0, 0, 0)"),
-              ("session.stroke(0, &[(2, 2)], u32::MAX, 1)", "session.stroke(0, &[(2, 2)], u32::MAX, 1, 0)"),
-              ("session.stroke(0, &[(0, 0)], u32::MAX, 1)", "session.stroke(0, &[(0, 0)], u32::MAX, 1, 0)"),
-              ("session.stroke(1, &[(40, 40)], u32::MAX, 1)", "session.stroke(1, &[(40, 40)], u32::MAX, 1, 0)"),
-              ("session.stroke(3, &[], 0, 0)", "session.stroke(3, &[], 0, 0, 0)"),
-          ]
-          for old, new in calls:
-              source = source.replace(old, new)
-          path.write_text(source)
-          if "(layer, frame, Default::default())" not in source:
-              raise SystemExit("No se aplicó la compatibilidad de frame")
-          if "session.stroke(0, &[(1, 1)], u32::MAX, 1)" in source:
-              raise SystemExit("Queda una llamada stroke con firma antigua")
-          print("Llamadas nativas compatibilizadas.")
-          PY
-
-      - name: Actualizar dobles de prueba y corregir prueba de opacidad
-        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          root = Path("test")
-          changed = []
-          for path in root.glob("*.dart"):
-              source = path.read_text()
-              updated = source.replace(
-                  "    int size = 1,\n",
-                  "    int size = 1,\n    int mode = 0,\n",
-              )
-              if updated != source:
-                  path.write_text(updated)
-                  changed.append(path.name)
-          if len(changed) < 7:
-              raise SystemExit(f"Se esperaban al menos 9 dobles actualizados; cambiados: {changed}")
-          print("Dobles de NativeEditor actualizados:", ", ".join(changed))
-
-          path = Path("test/color_dialog_test.dart")
-          source = path.read_text()
-          old = "    final alphaRect = tester.getRect(opacity);"
-          new = "    await tester.ensureVisible(opacity)\n    await tester.pumpAndSettle()\n" + old
-          new = new.replace("ensureVisible(opacity)\n", "ensureVisible(opacity);\n").replace("pumpAndSettle()\n", "pumpAndSettle();\n")
-          if old in source:
-              source = source.replace(old, new, 1)
-              path.write_text(source)
-          elif "ensureVisible(opacity)" not in source:
-              raise SystemExit("No se encontró la prueba del control de opacidad")
-          print("La prueba desplaza el control de opacidad al área visible antes de tocarlo.")
+          print("Herramientas de Sombreador y conversión Pixel Art integradas.")
           PY
 
       - name: Select Java 17 and install Android tools
