@@ -427,6 +427,11 @@ jobs:
           source = source.replace("shadeMode == 'Shadow'", "shadeMode == 'Sombra'")
           source = source.replace("value == 'Light'", "value == 'Luz'")
           source = source.replace("value == 'Shadow'", "value == 'Sombra'")
+          null_check = "if (info == null ||"
+          if null_check in source:
+              source = source.replace(null_check, "if (", 1)
+          elif "if (_disposed ||" not in source:
+              raise SystemExit("No se encontró la validación obsoleta de info")
           controller.write_text(source)
 
           updated = []
