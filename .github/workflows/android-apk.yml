@@ -360,34 +360,28 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           controller = Path("lib/editor_controller.dart")
           source = controller.read_text()
-          field = "String shadeMode = 'Light';"
-          if field not in source:
-              raise SystemExit("No existe la propiedad shadeMode")
-          while source.count(field) > 1:
-              position = source.rfind(field)
-              source = source[:position] + source[position + len(field):]
-
-          import re
           declaration = re.compile(
-              r"(?m)^[ \t]*(?:late\s+)?(?:final\s+)?(?:String\??|var)\s+(?:get\s+)?shadeMode\b[^\n]*$"
+              r"(?m)^[ \\t]*(?:late\\s+)?(?:final\\s+)?(?:String\\??|var)\\s+(?:get\\s+)?shadeMode\\b[^\\n]*$"
           )
           declarations = list(declaration.finditer(source))
+          if not declarations:
+              raise SystemExit("No existe la propiedad shadeMode")
           if len(declarations) > 1:
               print("Declaraciones shadeMode detectadas:")
               for match in declarations:
-                  print(source.count("\n", 0, match.start()) + 1, repr(match.group(0)))
+                  print(source.count("\\n", 0, match.start()) + 1, repr(match.group(0)))
               for match in reversed(declarations[1:]):
-                  line_start = source.rfind("\n", 0, match.start()) + 1
-                  line_end = source.find("\n", match.end())
+                  line_start = source.rfind("\\n", 0, match.start()) + 1
+                  line_end = source.find("\\n", match.end())
                   if line_end < 0:
                       line_end = len(source)
                   else:
                       line_end += 1
                   source = source[:line_start] + source[line_end:]
-
           declarations = list(declaration.finditer(source))
           if len(declarations) != 1:
               raise SystemExit(f"shadeMode debe tener una sola declaración; quedan {len(declarations)}")
@@ -419,19 +413,27 @@ jobs:
           while source.count(method) > 1:
               position = source.rfind(method)
               end_method = method_end(source, position)
-              if end_method < len(source) and source[end_method] == "\n":
+              if end_method < len(source) and source[end_method] == "\\n":
                   end_method += 1
               source = source[:position] + source[end_method:]
 
-          if source.count(field) != 1 or source.count(method) != 1:
-              raise SystemExit("No se pudieron eliminar las declaraciones duplicadas de shadeMode")
+          if source.count(method) != 1:
+              raise SystemExit("No se pudo normalizar setShadeMode")
+
+          # Keep the tool state Spanish, matching the rest of the app.
+          source = source.replace("setShadeMode('Light')", "setShadeMode('Luz')")
+          source = source.replace("setShadeMode('Shadow')", "setShadeMode('Sombra')")
+          source = source.replace("shadeMode == 'Light'", "shadeMode == 'Luz'")
+          source = source.replace("shadeMode == 'Shadow'", "shadeMode == 'Sombra'")
+          source = source.replace("value == 'Light'", "value == 'Luz'")
+          source = source.replace("value == 'Shadow'", "value == 'Sombra'")
           controller.write_text(source)
 
           updated = []
           for path in Path("test").glob("*.dart"):
               text = path.read_text()
-              old = "    int size = 1,\n  }) async"
-              new = "    int size = 1,\n    int mode = 0,\n  }) async"
+              old = "    int size = 1,\\n  }) async"
+              new = "    int size = 1,\\n    int mode = 0,\\n  }) async"
               count = text.count(old)
               if count:
                   path.write_text(text.replace(old, new))
@@ -440,7 +442,7 @@ jobs:
           total = sum(count for _, count in updated)
           if total < 5:
               raise SystemExit(f"Se esperaban cinco dobles NativeEditor actualizados; actualizados: {updated}")
-          print("Controlador Sombreador sin duplicados; dobles actualizados:", updated)
+          print("Controlador Sombreador normalizado a Luz/Sombra; dobles:", updated)
           PY
 
       - name: Select Java 17 and install Android tools
