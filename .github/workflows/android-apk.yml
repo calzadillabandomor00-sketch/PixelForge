@@ -1,4 +1,5 @@
 name: PixelForge Feature Build
+# Re-run validation with the refreshed Sombreador and pixel-art patch
 
 on:
   push:
