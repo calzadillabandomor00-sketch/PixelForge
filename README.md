@@ -131,3 +131,87 @@ Este README describe la visión y los requisitos del proyecto. Una función solo
 ## Contribuciones
 
 Cada cambio debe explicar qué archivos modifica, qué comportamiento añade y qué pruebas se realizaron. No se deben presentar funciones planificadas como si ya estuvieran terminadas.
+
+
+## Sistema visual — Taller táctil de precisión
+
+El rediseño visual debe aplicarse a toda la interfaz de PixelForge sin alterar la lógica del lienzo, los datos de imagen, las herramientas ni los flujos de edición existentes.
+
+### Identidad visual y tokens
+
+- Estilo: taller táctil plano de precisión, inspirado en instrumentación técnica. No usar apariencia genérica de Material oscuro ni estética neón.
+- Fondo principal: carbón cálido `#12100E`.
+- Superficies, paneles y modales: `#191613`.
+- Bordes finos de 1 px: `#2D2722`.
+- Único color de acento: cobre/ámbar mate `#C87D4B`, reservado para estados activos y acciones principales.
+- Texto principal: hueso `#D8CFC4`; texto secundario e iconos: `#9E9387`.
+- Iconografía monocroma, consistente y de un solo grosor de trazo.
+- No usar emojis en etiquetas, textos, botones ni menús.
+- Prohibidos los resplandores, brillos, degradados decorativos, iluminación artificial y sombras pesadas.
+- El lienzo conserva siempre los colores originales RGBA. El tema de la interfaz nunca debe teñir, desaturar ni convertir a gris la imagen del usuario.
+- Miniaturas, previsualizaciones y escalados de pixel art deben usar interpolación de vecino más cercano / `FilterQuality.none`.
+
+### Correcciones obligatorias de interfaz
+
+- Corregir cualquier `RIGHT OVERFLOWED` en Inicio. La fila de filtros debe desplazarse horizontalmente mediante `SingleChildScrollView` o `ListView.separated`, sin comprimir ni desbordar controles.
+- Eliminar acciones duplicadas de Nuevo e Importar. Las acciones principales estarán únicamente en la barra inferior fija o flotante: `+ Nuevo lienzo` e `Importar`.
+- Evitar etiquetas truncadas como nombres parciales de PixelForge, fotogramas o capas. Usar restricciones flexibles, anchos mínimos adecuados, icono con etiqueta adaptable o desplazamiento horizontal cuando sea necesario.
+- Las tarjetas de proyectos deben mostrar miniaturas reales, nítidas, con `FilterQuality.none` y fondo de damero oscuro sutil para transparencia.
+- Usar avisos discretos y no repetitivos; no mostrar mensajes redundantes al reabrir un proyecto.
+
+### Pantalla Inicio — Proyectos
+
+- Encabezado con marca PixelForge, subtítulo `Estudio de pixel art` y búsqueda.
+- Filtros desplazables: `Todos`, `Sprites`, `Tilesets`, `Forja`, `Animado`.
+- Cuadrícula adaptable de dos columnas con tarjetas planas, borde fino, miniatura real, dimensiones (por ejemplo, `48 × 48 px`) y menú contextual.
+- Barra inferior con `+ Nuevo lienzo` como acción principal en cobre sólido y texto oscuro de alto contraste; `Importar` como acción secundaria con borde fino.
+
+### Pantalla Editor
+
+- Barra superior compacta: volver, nombre del proyecto y dimensiones, deshacer, rehacer, guardar y exportar.
+- Lienzo centrado con reglas discretas de coordenadas de 0 a N en los bordes superior e izquierdo.
+- Controles simples para mostrar/ocultar cuadrícula y ajustar el lienzo a pantalla.
+- Tira horizontal de colores recientes con selección marcada mediante corchetes o borde de 1 px y botón para añadir color.
+- Cinta compacta de animación con reproducir, velocidad, fotograma/tiempo, piel de cebolla y añadir fotograma.
+- Dock inferior con lápiz, goma, relleno, cuentagotas, selección, capas y acceso a Forja. Las herramientas avanzadas permanecen agrupadas dentro del panel Forja para evitar saturar el dock.
+- La selección debe mantener el comportamiento táctil especificado en la sección «Herramienta Selección».
+
+### Modal Nuevo lienzo
+
+- Presentación como hoja inferior plana, con borde fino y superficie carbón.
+- Presets: 16×16, 32×32, 64×64 y 128×128.
+- Controles de incremento/decremento para ancho y alto.
+- Vista previa que respete la proporción elegida.
+- Selector de fondo `Transparente` o `Sólido`.
+- Acción principal `+ Crear lienzo`.
+
+### Componentes Flutter reutilizables requeridos
+
+Crear o adaptar componentes para:
+- Tema global `ThemeData` y tokens centralizados de color, tipografía, espaciado, radios y bordes.
+- Chips planos de filtro con desplazamiento horizontal.
+- Tarjetas de proyecto con miniaturas nítidas y damero de transparencia.
+- Tira de colores recientes.
+- Dock compacto del editor y hoja inferior de Forja.
+- Reglas de coordenadas del lienzo.
+- Hoja inferior de creación de lienzo con presets, steppers y vista previa.
+
+### Requisitos de rendimiento y preservación del editor
+
+- Mantener intacta la lógica existente del lienzo y el procesamiento de píxeles.
+- El `CustomPainter` debe pintar los valores RGBA originales; los colores del tema solo afectan a controles y superficies de interfaz.
+- Evitar reconstruir el lienzo completo por cambios de estado que solo afectan a botones, filtros o paneles.
+- Separar widgets y estados de interfaz para limitar repintados; usar `RepaintBoundary` donde resulte apropiado.
+- Evitar conversiones de imagen y copias de buffers durante el desplazamiento de paneles o la interacción con controles.
+- Mantener gestos de dibujo, selección, zoom y desplazamiento sin conflictos con los nuevos paneles.
+- Objetivo de fluidez: 60 fps como mínimo en dispositivos compatibles y hasta 120 fps cuando la pantalla y el dispositivo lo permitan. No prometer esa tasa sin medirla en dispositivos reales.
+
+### Criterios de aceptación visual
+
+- Ninguna pantalla presenta desbordamientos horizontales ni etiquetas cortadas.
+- Todos los controles usan la paleta cálida y el acento cobre de forma consistente.
+- No aparecen degradados, glow, emojis ni iconos multicolor.
+- Los píxeles del lienzo conservan exactamente sus colores y transparencia.
+- Las miniaturas mantienen bordes nítidos al escalarse.
+- Inicio, Editor, Forja y Nuevo lienzo funcionan en orientación vertical y horizontal.
+- El rediseño no rompe herramientas, archivos, proyectos ni operaciones de deshacer/rehacer.
