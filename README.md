@@ -1,19 +1,23 @@
 # PixelForge
 
-Editor de pixel art para Android, pensado para crear recursos 2D y trabajar sin conexión.
+Editor profesional de pixel art para Android, pensado para crear recursos 2D y trabajar sin conexión.
 
 ## Objetivo del proyecto
-PixelForge busca reunir en una sola aplicación móvil herramientas para dibujar pixel art, editar imágenes, crear animaciones, tilesets y hojas de sprites, y exportar recursos listos para usar en proyectos como los de Godot.
+
+PixelForge reúne en una sola aplicación móvil herramientas para dibujar pixel art, editar imágenes, crear animaciones, tilesets y hojas de sprites, y exportar recursos listos para usar en proyectos como los de Godot.
 
 ## Diseño de interfaz
+
 - Diseño adaptable a orientación vertical y horizontal.
 - Tema oscuro carbón con acentos verde lima.
-- Paleta de colores y navegación de capas.
-- Dock de herramientas organizado en tres filas.
-- Paneles flotantes y controles táctiles de dirección y zoom.
-- Animaciones y estados visuales coherentes para las herramientas.
+- Paleta de colores, navegación de capas y paneles flotantes.
+- Controles táctiles de dirección y zoom.
+- Dock principal compacto con exactamente siete herramientas: **Lápiz, Goma, Relleno, Cuentagotas, Formas, Selección y Capas**.
+- Las herramientas avanzadas se agrupan en un único botón **Forja**, que abre una hoja inferior (bottom sheet) compacta con cuatro pestañas: **Limpieza**, **Luz/Color**, **Animación** y **Probar en juego**.
+- La hoja Forja debe adaptarse a pantallas pequeñas y a ambas orientaciones, sin ocultar innecesariamente el lienzo.
 
-## Funciones previstas
+## Herramientas principales previstas
+
 - Lienzos de 16×16, 32×32, 64×64 y 128×128.
 - Dibujo y edición píxel por píxel.
 - Organización y edición de capas.
@@ -25,16 +29,91 @@ PixelForge busca reunir en una sola aplicación móvil herramientas para dibujar
 - Exportación de PNG, GIF, spritesheets y tilesets.
 - Flujo de trabajo offline para las herramientas principales.
 
+## Forja — ocho herramientas avanzadas
+
+Forja es el centro de herramientas especializadas. Todas las operaciones deben ofrecer vista previa, permitir cancelar antes de aplicar y respetar el lienzo, la selección activa, la transparencia y las capas. Cuando corresponda, los cambios deben ser reversibles mediante deshacer/rehacer y mantener intacto el original.
+
+### Pestaña Limpieza
+
+#### 1. Stair-Fixer — corrección de escaleras
+- Detectar bordes con patrones de píxeles irregulares (jaggies) y escalones visualmente accidentales.
+- Señalar los segmentos sospechosos y mostrar una propuesta de corrección.
+- Permitir corregir con un toque o revisar cada sugerencia individualmente.
+- No modificar automáticamente contornos intencionales, detalles pequeños ni píxeles protegidos por la selección o capa bloqueada.
+
+#### 2. Cleanup Radar — radar de limpieza
+- Analizar el sprite y resaltar posibles píxeles aislados de 1×1, banding y colores casi idénticos.
+- Presentar cada hallazgo como sugerencia, con zoom y opción de aceptar, ignorar o proteger.
+- Evitar borrar detalles intencionales: ningún hallazgo se elimina sin confirmación del usuario.
+- Permitir recorrer los hallazgos uno por uno y limitar el análisis a la capa o selección actual.
+
+### Pestaña Luz/Color
+
+#### 3. Rim-Light Forge — luz de contorno
+- Añadir luz de borde a las zonas del sprite expuestas según un ángulo de iluminación configurable.
+- Permitir elegir colores de luz y sombra, intensidad y dirección.
+- Respetar la paleta existente mediante colores disponibles o una opción de cuantización controlada.
+- Mostrar la vista previa antes de aplicar y permitir trabajar sobre una capa separada.
+
+#### 4. Pressure/Tilt Ramp — rampa de presión/inclinación
+- Permitir mapear la velocidad del trazo o un control deslizante lateral a tonos oscuros, medios y claros.
+- Cambiar el tono del trazo de forma gradual sin tener que abrir continuamente la paleta.
+- Incluir ajuste de sensibilidad, inversión de la rampa y selección de los tres tonos.
+- Si el dispositivo no proporciona datos de presión o inclinación, ofrecer el control deslizante táctil como alternativa.
+
+#### 5. Multiverso — variaciones de paleta
+- Generar cuatro miniaturas alternativas del mismo sprite sin alterar la silueta ni la distribución del sombreado.
+- Incluir armonías predefinidas: noche, veneno, hielo, Game Boy y sepia.
+- Permitir comparar las variantes en paralelo, elegir una y aplicarla a una capa duplicada o exportarla.
+- Mantener el sprite original sin cambios hasta que el usuario confirme.
+
+### Pestaña Animación
+
+#### 6. Squash & Stretch Grid — deformación por cuadrícula
+- Aplicar deformaciones discretas ajustadas a la cuadrícula de píxeles (snap-to-grid).
+- Facilitar poses de impacto, rebote y respiración para animación frame-by-frame.
+- Evitar interpolación borrosa y conservar bordes pixelados nítidos.
+- Permitir previsualizar y confirmar la deformación en el fotograma actual o en fotogramas seleccionados.
+
+#### 7. Receta de Sprite — modificadores no destructivos
+- Crear una pila ordenable de modificadores editables.
+- Incluir contorno, grano, dithering, halftone y sombra proyectada.
+- Permitir activar/desactivar, reordenar, ajustar y eliminar cada modificador.
+- Conservar el original y permitir aplicar la receta a una copia, a una capa nueva o exportar el resultado.
+
+### Pestaña Probar en juego
+
+#### 8. Mini-Playtest Overlay — prueba rápida en escena
+- Abrir una vista de prueba superpuesta al editor, sin abandonar el proyecto.
+- Mostrar un mini escenario interactivo con un personaje de prueba y controles táctiles básicos.
+- Permitir comprobar colisiones y repetición de tiles en cuadrícula 3×3 o en modo infinito.
+- Incluir previsualización CRT/LCD y desplazamiento de cámara (scroll).
+- Usar los recursos del proyecto en una vista aislada de prueba, sin modificar los originales.
+
+## Requisitos comunes de Forja
+
+- Funcionamiento local/offline, sin depender de servicios remotos para procesar imágenes.
+- Integración con capas, selección, transparencia, paleta, zoom y deshacer/rehacer.
+- Previsualización antes de aplicar cambios destructivos.
+- Protección de detalles intencionales y opción de excluir capas o zonas.
+- Rendimiento adecuado para dispositivos Android modestos; evitar copias de imagen innecesarias.
+- Interfaz táctil usable en vertical y horizontal.
+- Pruebas para sprites pequeños, transparencias, capas bloqueadas, selecciones parciales y documentos grandes.
+
 ## Estado de implementación
-Este README describe la visión y los requisitos del proyecto. Una función solo debe marcarse como implementada cuando exista código funcional y haya sido probada en Android.
+
+Este README describe la visión y los requisitos del proyecto. Una función solo debe marcarse como implementada cuando exista código funcional y haya sido probada en Android. La inclusión de una herramienta en esta lista no significa que ya esté disponible en la APK.
 
 ## Hoja de ruta
-1. Revisar e integrar el código fuente base.
-2. Documentar las herramientas de compilación y las dependencias.
-3. Implementar el lienzo, el zoom, las herramientas de dibujo y las capas.
-4. Añadir conversión de imágenes y eliminación de fondo.
-5. Añadir creación de tilesets y extracción de vídeo a spritesheet.
-6. Probar rendimiento, memoria y compatibilidad en dispositivos Android modestos.
+
+1. Revisar e integrar el código fuente base y documentar la compilación.
+2. Consolidar el lienzo, zoom, herramientas de dibujo y capas.
+3. Implementar y probar las ocho herramientas de Forja, comenzando por Limpieza y Luz/Color.
+4. Integrar Animación y Mini-Playtest Overlay.
+5. Añadir conversión de imágenes, eliminación de fondo, tilesets y extracción de vídeo a spritesheet.
+6. Probar rendimiento, memoria, compatibilidad y exportaciones en Android.
+7. Generar una APK nueva y verificar el artefacto de compilación antes de anunciarla como lista.
 
 ## Contribuciones
+
 Cada cambio debe explicar qué archivos modifica, qué comportamiento añade y qué pruebas se realizaron. No se deben presentar funciones planificadas como si ya estuvieran terminadas.
