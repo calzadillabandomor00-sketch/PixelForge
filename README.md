@@ -16,6 +16,20 @@ PixelForge reúne en una sola aplicación móvil herramientas para dibujar pixel
 - Las herramientas avanzadas se agrupan en un único botón **Forja**, que abre una hoja inferior (bottom sheet) compacta con cuatro pestañas: **Limpieza**, **Luz/Color**, **Animación** y **Probar en juego**.
 - La hoja Forja debe adaptarse a pantallas pequeñas y a ambas orientaciones, sin ocultar innecesariamente el lienzo.
 
+## Herramienta Selección — comportamiento táctil
+
+La herramienta **Selección** debe ofrecer una interacción clara y directa sobre el lienzo:
+
+- Mientras el usuario dibuja una selección rectangular, mostrar en tiempo real el contorno del recuadro y destacar visualmente todos los píxeles incluidos en la selección. El usuario debe poder distinguir con claridad qué zona está seleccionada.
+- Una vez creada la selección, arrastrar desde cualquier punto del interior del recuadro debe mover el contenido seleccionado junto con su área de selección, siguiendo el dedo y ajustándose a la cuadrícula de píxeles.
+- Arrastrar desde el borde o las esquinas (si se habilita el redimensionado) debe ajustar los límites de la selección sin mover accidentalmente su contenido.
+- Al tocar cualquier zona del lienzo que esté fuera del recuadro activo, se debe cancelar la selección y quitar su resaltado.
+- Los toques dentro de la selección no deben deseleccionarla: deben permitir iniciar el movimiento.
+- Mostrar una previsualización durante el movimiento y confirmar la nueva posición al soltar el dedo.
+- Respetar transparencia y capas: mover solo los píxeles pertenecientes a la capa activa o al alcance configurado, sin alterar otras capas.
+- Integrarse con deshacer/rehacer. Cancelar una operación en curso debe restaurar la posición anterior.
+- El movimiento debe ser preciso en zooms distintos y en orientación vertical u horizontal.
+
 ## Herramientas principales previstas
 
 - Lienzos de 16×16, 32×32, 64×64 y 128×128.
@@ -107,7 +121,7 @@ Este README describe la visión y los requisitos del proyecto. Una función solo
 ## Hoja de ruta
 
 1. Revisar e integrar el código fuente base y documentar la compilación.
-2. Consolidar el lienzo, zoom, herramientas de dibujo y capas.
+2. Consolidar el lienzo, zoom, herramientas de dibujo, selección interactiva y capas.
 3. Implementar y probar las ocho herramientas de Forja, comenzando por Limpieza y Luz/Color.
 4. Integrar Animación y Mini-Playtest Overlay.
 5. Añadir conversión de imágenes, eliminación de fondo, tilesets y extracción de vídeo a spritesheet.
