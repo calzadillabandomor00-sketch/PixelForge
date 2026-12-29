@@ -310,6 +310,49 @@ jobs:
           print("Herramientas de Sombreador y conversión Pixel Art integradas.")
           PY
 
+      - name: Corregir firmas del motor nativo Sombreador
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("crates/pixelcraft-ffi/src/lib.rs")
+          source = path.read_text()
+
+          old_tuple = "(layer, frame),"
+          new_tuple = "(layer, frame, pixelcraft_core::model::WrapAxes::NONE),"
+          if old_tuple in source:
+              source = source.replace(old_tuple, new_tuple, 1)
+          elif new_tuple not in source:
+              raise SystemExit("No se encontró la tupla de capa/fotograma en paint_brush_using")
+
+          calls = [
+              ("session.stroke(0, &[(1, 1)], u32::MAX, 1)", "session.stroke(0, &[(1, 1)], u32::MAX, 1, 0)"),
+              ("session.stroke(2, &[], 0, 0)", "session.stroke(2, &[], 0, 0, 0)"),
+              ("session.stroke(0, &[(2, 2)], u32::MAX, 1)", "session.stroke(0, &[(2, 2)], u32::MAX, 1, 0)"),
+              ("session.stroke(0, &[(0, 0)], u32::MAX, 1)", "session.stroke(0, &[(0, 0)], u32::MAX, 1, 0)"),
+              ("session.stroke(1, &[(40, 40)], u32::MAX, 1)", "session.stroke(1, &[(40, 40)], u32::MAX, 1, 0)"),
+              ("session.stroke(3, &[], 0, 0)", "session.stroke(3, &[], 0, 0, 0)"),
+          ]
+          total = 0
+          for old, new in calls:
+              count = source.count(old)
+              if count:
+                  source = source.replace(old, new)
+                  total += count
+          if "(layer, frame, pixelcraft_core::model::WrapAxes::NONE)" not in source:
+              raise SystemExit("Falta el eje WrapAxes en paint_brush_using")
+          if "session.stroke(0, &[(1, 1)], u32::MAX, 1)" in source:
+              raise SystemExit("Quedan tests con la firma vieja de stroke")
+          if total < 7:
+              raise SystemExit(f"Se esperaban siete llamadas de prueba corregidas; corregidas: {total}")
+
+          path.write_text(source)
+          print(f"Firmas nativas corregidas: WrapAxes y {total} llamadas stroke.")
+          PY
+
       - name: Select Java 17 and install Android tools
         shell: bash
         run: |
