@@ -430,8 +430,8 @@ jobs:
           playback = source.find("final info = await _enqueue(")
           if playback < 0:
               raise SystemExit("No se encontró el inicio de startPlayback")
-          unguarded = "if (\\n        _disposed ||"
-          guarded = "if (info == null ||\\n        _disposed ||"
+          unguarded = "if (\n        _disposed ||"
+          guarded = "if (info == null ||\n        _disposed ||"
           if unguarded in source[playback:]:
               source = source[:playback] + source[playback:].replace(unguarded, guarded, 1)
           elif guarded not in source[playback:]:
