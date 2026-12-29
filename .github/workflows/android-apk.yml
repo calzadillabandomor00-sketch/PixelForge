@@ -354,7 +354,7 @@ jobs:
           PY
 
       - name: Corregir duplicaciones y dobles Flutter del Sombreador
-        working-directory: \${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
+        working-directory: ${{ runner.temp }}/pixelforge-source/PixelCraft-main/flutter/pixelcraft_mobile
         shell: bash
         run: |
           set -euo pipefail
